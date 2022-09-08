@@ -1,6 +1,6 @@
 The commercial travel (CT) module simulates freight flows within the SWIM2 modeled area, pivoting off of national freight databases and borrowed metropolitan and regional truck tour models. The CT module has been calibrated to matched observed Oregon freight patterns and flows, with an emphasis on intercity movements and interactions with external markets across North America. The CT module expands the information on _transportable_ commodity flows from the [PECAS model](https://www.hbaspecto.com/products/pecas/) embedded within the SWIM2 system. The development and implements of the CT module is described in the _SWIM v2.5 Model Development Guide_. This wiki describes how to use the CT module as currently implemented, to include interpretation of its outputs. The conceptual basis of the CT model if briefly described. The following sections cover recommended uses, input and output data, and a discussion of how trucker values of time (VOT) might be considered when using the SWIM2 models.
 
-## Conceptual basis and history
+# Conceptual basis and history
 
 The AA and CT modules have evolved with varying degrees of integration and consistency over the years. AA is similar in many respects to classical multi-region input-output models in formulation and the data produced, although with finer levels of spatial and temporal resolution than similar approaches such as the [TRANUS model](http://www.tranus.com/tranus-english), used in the first generation TLUMIP work, and [MEPLAN](https://www.tandfonline.com/doi/abs/10.1080/01441649008716764). From a freight modeling standpoint AA produces several useful outputs, to include production-consumption (PC) matrices by commodity and make and use coefficients. These represent state of the art inputs to commodity flow modeling even today, and have been used in one form or another throughout the evolution of the CT model.
 
@@ -12,7 +12,7 @@ The CT module continues to simulate local and long-distance (inter-regional) flo
 
 <img src="https://user-images.githubusercontent.com/1524210/189215105-ff7d75fc-bbc8-4c8b-9e58-4fdd98e8a5a6.png" width=70% height=70%>
 
-## Recommended uses
+# Recommended uses
 
 The continued dissonance between the AA and CT models calls into question how the latter might be used and interpreted. The following recommendations are offered:
 
@@ -22,7 +22,7 @@ The continued dissonance between the AA and CT models calls into question how th
 
 + It remains an open question whether to use AA or CT data for _project or corridor analyses_. CT and FAF are completely consistent in both base and forecast years with respect to flows between FAF regions, so it is safe to consider them interchangeable at this level. Because CT based on FAF validates so much better than CT based on AA flows the former is recommended for this level of analyses. It is additionally possible to scale the CT truck value and tonnage estimates to match the AA totals for the same OD pairs to represent a range of values rather than a single estimate.
 
-## CT inputs
+# CT inputs
 
 The user must specify several input files and run-time properties. Unless otherwise noted the inputs are coded in comma-separated value (CSV) text format, and can optionally the compressed using [Zip](https://www.hanshq.net/zip.html), [xz](https://tukaani.org/xz/), or [gzip](https://www.gzip.org) formats. The definition of the modes of transport is a key consideration in input data coding, as they are not pre-defined in the CT module. The following freight transport modes and vehicle types are currently represented in CT:
 
@@ -66,7 +66,20 @@ The CT module uses data produced by the AA module and skim matrices produced by 
 + [`scenario_name\inputs\parameters\cvs_stop_pattern_frequencies.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/inputs/parameters/cvs_stop_pattern_frequencies.csv): A table of observed stop pattern frequencies for long-distance truck journeys compiled from the Canadian CVS, used to consolidate small shipments onto fewer trucks for multi-stop pick-up and delivery between their external origin and Oregon destination, or vice-versa.
 + `scenario_name\inputs\parameters\prebuild_faf_multiyear.csv.xz`: A compressed dataset that contains previously processed FAF regional flow data for several years, described in greater detail in the next section
 
-## CT runtime properties
+# Updating FAF inputs
+
+Changing the version of FAF data used in CT typically necessitates re-calibrating and re-validating the constituent models. The FAF inputs with SWIM2 are not updated as often as FHWA releases the product, especially for minor version updates. Thus, the FAF regional database used with CT can be thought of as a static input to the model. A RMarkdown script included in the `data-raw` folder of the `swimctr` repository ([`data-raw/prebuild_faf_multiyear.rmd`](https://github.com/tlumip/swimctr/blob/f94541cba199ee9d17d8baf75845a0ab7d8b22fb/data-raw/prebuild_faf_multiyear.rmd)) builds a file that contains all of the FAF data, for all forecast years included in the current FAF version, in the format required by the CT module. The transformations include:
+
++ Dropping FAF commodity flow records that don't touch Oregon (i.e., have one or both trip ends with the SWIM2 halo or pass through Oregon)
++ Mapping external FAF regions to SWIM2 external gateways
++ Handle intermediate years between FAF forecast years (currently 2020 to 2050, in five-year increments)
++ Define flow directionality (internal, inbound, outbound, through)
++ Optionally, handle cases where the value and/or tonnage are coded as zero (values less than $1 million or less than 1000 tons, respectively)
++ Convert from wide format (all forecast years included on a single record for each origin, destination, commodity (`sctg2`) and mode of travel to tall format (origin, destination, commodity, and mode for each FAF base or forecast year)
+
+The process is described in the RMarkdown script but not repeated here. The user needs to run this script only once when electing to update to a later FAF version than used to develop and validate the current CT version (currently FAF 5.3). The value of the `faf.flow.data` token, described in the next section, is updated to point to the output from the RMarkdown script, which then remains fixed (i.e., static input) until a new FAF version is processed.
+
+# CT runtime properties
 
 Several token-value pairs are defined in the properties file that control each SWIM2 simulation. Some are global (e.g., current simulation) year, while others are defined for each SWIM2 component. For tokens that point to files it is assumed that the value is the full folder or filename rather than relative paths, which might lead to unreliable results. Listed alphabetically, the runtime property tokens used by the CT module include:
 
@@ -104,4 +117,22 @@ Several token-value pairs are defined in the properties file that control each S
 | pecas.makeuse | Filename for `MakeUse.csv` |
 | pecas.zonal.employment | Filename for `Employment.csv` |
 
+# CT outputs
+
+The CT module produces a single trip file, typically named `Trips_CTTruck.csv`, that combines both FAF and internal truck tour trips. The following fields are included in the output file:
+
+| Field | Description |
+|---|---|
+| truckID | An identifier created within `swimctr` used for debugging purposes. The state of individual synthetic trucks can be traced through several intermediate files within a single CT run. This identifier is not persistent across different CT runs (i.e., cannot be used to compare values for a given truckID across multiple runs). |
+| origin | SWIM2 alpha zone the trip originated in. |
+| destination | SWIM2 alpha zone the trip was destined to. |
+| tripStartTime | Trip start time expressed in 24-hour clock (HHMM) for trips originating within Oregon. A value is coded for trips originating outside of the halo, but the values are based upon observed Oregon distributions (i.e., more accurately reflects their arrival times than departure times beyond the halo). |
+| tourType | String describing the geographic extent of the truck tour (inbound, internal, local, outbound, through). |
+| truckType     | String denoting the truck vehicle type (currently the five categories used in the FAF: single-unit (SU), truck-trailer (TT, consisting of SU with trailer), combination semi (CS, corresponds to typical tractor-trailer configuration), double-trailer (DBL), and triple-trailer (TPT). |
+| sctg2 | Two-digit [Standard Classification of Transported Goods](https://www.bts.gov/archive/publications/commodity_flow_survey/hierarchical_features) (SCTG) code of the primary cargo carried on the truck. This is derived from the FAF interregional flow database for long-distance trips. The value is derived from AA make-use coefficients for internal trips (i.e., those with both trip ends within Oregon). A value of zero signifies an empty truck. |
+| value | Value in constant dollars of FAF shipments carried on each truck. The value is unknown for internal truck tours, as tour generation estimates the number of truck trips by vehicle type. Data are not available to impute the cargo in addition to vehicle type. |
+| tons | Tonnage of the FAF shipments carried on each truck. The tonnage is unknown for internal truck tours, for data on average shipment size or distributions thereof are not available for urban truck tours. |
+| travel_time | The trip travel time from the VISUM skim matrix (the input `opautotime.zmx`) for this trip. Note that the travel time is only between trip ends within the SWIM2 halo. Trips with one or both trip ends outside of the halo have travel times only coded from the internal trip end to the external station (or between external stations for through trips). |
+| distance | The trip distance from the VISUM skim matrix (the input `opautodist.zmx`) for this trip. The distance is between trip ends within the SWIM2 halo for truck tours. For FAF flows the distance is between its true origin and destination, even if both are outside of the SWIM2 halo. That is, the coded distance for a FAF trip from Denver to Eugene will include the entire distance between the two cities. |
+| submodel | A string denoting whether this trip was derived from the FAF data (FAF) or the truck tour model for travel within the SWIM2 area (Internal). |
 
