@@ -1,0 +1,109 @@
+# Updated CT wiki (work in progress)
+
+The commercial travel (CT) module simulates freight flows within the SWIM2 modeled area, pivoting off of national freight databases and borrowed metropolitan and regional truck tour models. The CT module has been calibrated to matched observed Oregon freight patterns and flows, with an emphasis on intercity movements and interactions with external markets across North America. The CT module expands the information on _transportable_ commodity flows from the [PECAS model](https://www.hbaspecto.com/products/pecas/) embedded within the SWIM2 system. The development and implements of the CT module is described in the _SWIM v2.5 Model Development Guide_. This wiki describes how to use the CT module as currently implemented, to include interpretation of its outputs. The conceptual basis of the CT model if briefly described. The following sections cover recommended uses, input and output data, and a discussion of how trucker values of time (VOT) might be considered when using the SWIM2 models.
+
+## Conceptual basis and history
+
+The AA and CT modules have evolved with varying degrees of integration and consistency over the years. AA is similar in many respects to classical multi-region input-output models in formulation and the data produced, although with finer levels of spatial and temporal resolution than similar approaches such as the [TRANUS model](http://www.tranus.com/tranus-english), used in the first generation TLUMIP work, and [MEPLAN](https://www.tandfonline.com/doi/abs/10.1080/01441649008716764). From a freight modeling standpoint AA produces several useful outputs, to include production-consumption (PC) matrices by commodity and make and use coefficients. These represent state of the art inputs to commodity flow modeling even today, and have been used in one form or another throughout the evolution of the CT model.
+
+The original CT prototype pre-dated AA and focused mostly on intercity truck flows. It fused aggregate data from the 1997 and 2003 [Commodity Flow Surveys](https://www.bts.gov/cfs) (CFS) with microdata from the 2002 [Vehicle Inventory and Use Survey](https://www.census.gov/econ/overview/se0501.html) (VIUS). When AA came online CT was overhauled to directly use the PC matrices to depict OD flows at the beta zone level and the make and use coefficients to allocate flows to specific alpha zones within the betas. Truckload equivalents (tons to trucks) were derived from the preliminary 2007 CFS data. This model validated poorly to truck counts and OD patterns gleaned from truck intercept surveys at ODOT weigh stations conducted in 1997-98 while developing the first generation statewide model in TRANUS. It was thought at the time that further calibration of AA would likely improve the results, and various ways of allocating flows to external markets to specific external stations were explored.
+
+The later availability of the [Freight Analysis Framework](https://ops.fhwa.dot.gov/freight/freight_analysis/faf/) (FAF) was a game-changer, although early versions did not compare well with the truck intercept surveys, either. The quality of the data appeared to improve dramatically starting in V3.2, with later versions providing more robust commodity OD tonnage and value estimates by primary mode of transport and commodity. When V3.2 was released CT was updated to fuse the FAF data with PC matrices from AA, but the inconsistencies between them were so great that efforts were suspended, again assuming that further calibration of AA would resolve the inconsistencies. After experimenting with several different approaches we found that using the AA make and use coefficients to allocate the FAF flows directly to alpha zones validated the best.
+
+The CT module continues to simulate local and long-distance (inter-regional) flows separately, as shown in the flowchart below. The primary exogenous data are shown in the flowchart, which omits showing many of the calibrated inputs that users typically will not be concerned with. Prior versions of CT processed the raw FAF data "on the fly," a feature useful in model development but unnecessary in model application. The FAF flows represent static inputs to SWIM2, as it is based upon a single consensus forecast of economic growth and assumptions about changes in trade patterns over the next three decades.
+
+<img src="https://user-images.githubusercontent.com/1524210/189215105-ff7d75fc-bbc8-4c8b-9e58-4fdd98e8a5a6.png" width=70% height=70%>
+
+## Recommended uses
+
+The continued dissonance between the AA and CT models calls into question how the latter might be used and interpreted. The following recommendations are offered:
+
++ When conducting _economic analyses_ the output from AA is probably more definitive, for it ensures consistency across the several SWIM2 models that use AA signals. The evolution of the SWIM2 simulation through time ("feed-forward") is largely driven by AA, which can impose constraints and embody assumptions for a given scenario that the static FAF is wholly insensitive to. Moreover, the growth in the Oregon economy simulated by NED and AA follows a different trajectory than the FAF low, midrange, and high FAF forecasts. A [summary of the latter](profile_HiLoForecasts.html), which runs from 2020 to 2050 in five-year increments, suggests they used simplistic linear growth rates rather than following trends likely to be seen in Oregon and the Pacific Northwest. 
+
++ Relying on the CT outputs is advised if looking at _inter-regional trade_ or _flows between Oregon and other megaregions_. AA represents external markets in a far more aggregate manner, and appears to use shadow pricing adjustments in them to tune internal (Oregon) markets. The FAF likely depicts flows to and from Oregon better by virtue of its incorporation of OD data from several freight data sources, none of which were used in AA development or application.
+
++ It remains an open question whether to use AA or CT data for _project or corridor analyses_. CT and FAF are completely consistent in both base and forecast years with respect to flows between FAF regions, so it is safe to consider them interchangeable at this level. Because CT based on FAF validates so much better than CT based on AA flows the former is recommended for this level of analyses. It is additionally possible to scale the CT truck value and tonnage estimates to match the AA totals for the same OD pairs to represent a range of values rather than a single estimate.
+
+## CT inputs
+
+The user must specify several input files and run-time properties. Unless otherwise noted the inputs are coded in comma-separated value (CSV) text format, and can optionally the compressed using [Zip](https://www.hanshq.net/zip.html), [xz](https://tukaani.org/xz/), or [gzip](https://www.gzip.org) formats. The definition of the modes of transport is a key consideration in input data coding, as they are not pre-defined in the CT module. The following freight transport modes and vehicle types are currently represented in CT:
+
+| Mode | Description | Weight |
+|:---:|---|:---:|
+| SU | Single Unit | <34,000 lbs. |
+| TT | SU with trailer | 34,000 - 64,000 lbs. |
+| CS | Combination Semi-Tractor-Trailer | 64,000 - 80,000lbs. |
+| DBL | CS with 2 trailers | 80,000 - 105,500 lbs. |
+| TPT | CS with 3 trailers | >105,500 lbs. |
+| SAA | Air Freight | (not assigned) |
+| SRR | Rail Freight | (not assigned) |
+| SWA | Marine Freight | (not assigned) |
+
+Note that the weights shown are illustrative only, as CT is validated only by vehicle type (Mode in the table above). The five trucking modes -- SU through TPT -- are used in the FAF, and used in CT in order to maintain consistency with it. Only three types of trucks are represented in most urban and statewide truck models:
+
+| Truck type | Mode(s) included |
+|---|---|
+| Light goods vehicle (LGV) | SU |
+| Single-unit or medium truck | SU, TT |
+| Multiple-unit or heavy truck | CS, DBL, TPT |
+
+Note the overlap between light and medium trucks with respect to SU (single-unit) trucks. The other modes are relatively homogenous with respect to vehicle type. The SU mode, by contrast, includes everything from compact utility vans to dump trucks and tracked cranes. The former can include both private and commercial vehicles, which are not differentiated in truck counts. As a consequence, some truck models do not simulate LGV flows. The CT user will need to remember that the SU category includes all such vehicles, some of which might duplicate non-home-based trips in discretionary tours in the person travel model. 
+
+The CT module uses data produced by the AA module and skim matrices produced by the VISUM modeling platform, as well as data unique to the CT module defined by the user. The first three files listed are produced by other SWIM components, and only require mapping to their location in a given scenario run. The remaining input files contain calibrated or synthesized inputs that the CT models either sample from or use as constraints at runtime. They typically would not be changed by the user. Their contents are described in the _Model Development and Delivery Report_.
+
++ `scenario_name\outputs\tXX\opautotime.zmx`: Off-peak auto travel time skim matrix for alpha zones
++ `scenario_name\outputs\tXX\opautodist.zmx`: Off-peak auto distance skim matrix for alpha zones
++ [`scenario_name\outputs\tXX\Employment.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/outputs/t19/Employment.csv): Total employment by zone and SWIM2 industry for each alpha zone
++ `scenario_name\outputs\tXX\MakeUse.csv`: The make and use coefficients by industry, created by AA earlier in the same simulation year (tXX)
++ `scenario_name\outputs\tXX\alpha2beta.csv`: Correspondence between the traffic analysis (alpha) and land use (beta) zones currently defined in the SWIM2 system
++ [`scenario_name\inputs\parameters\ct_destination_utilities.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/inputs/parameters/ct_destination_utilities.csv): Calibrated coefficients describing the relative weights place on density of activity at each candidate destination versus difference between interzonal distance and sampled target trip distance for any given trip. The coefficients are used to sample eligible destinations based upon the product of interzonal distance and attractions, however defined. The distances are typically limited to a certain distance (120-180 miles), beyond which are considered the realm of long-distance trips. Different weights for distance (alpha1) and attractors (alpha2) are defined for each truck type (and can be all set to unity to eliminate such scaling), otherwise known as utility parameters. In a typical gravity model formulation we divide the product of attractions and interzonal impedance by the sum of them for all zones.
++ [`scenario_name\inputs\parameters\ct_external_station_equivalencies.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/inputs/parameters/ct_external_station_equivalencies.csv): A table of SWIM2 external stations associated with FAF regions outside of Oregon. All flows between Oregon FAF regions and each external FAF region is assumed to flow through the external station(s) specified.
++ [`scenario_name\inputs\parameters\ct_external_regions.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/inputs/parameters/ct_external_regions.csv): A table of FAF external region pairs (origins and destinations outside of the SWIM2 halo) whose flows pass through the model area (used to define through FAF flows using Oregon as a land bridge)
++ [`scenario_name\inputs\parameters\ct_trip_length_targets.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/inputs/parameters/ct_trip_length_targets.csv): A table of observed or asserted trip distance frequency distributions by truck type is sampled to determine the desired trip length for each internal truck trip.
++ [`scenario_name\inputs\parameters\ct_local_generation_probabilities.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/inputs/parameters/ct_local_generation_probabilities.csv): A table of observed or asserted trip rates by industry used to constrain the number of daily truck tours created by the model.
++ [`scenario_name\inputs\parameters\ct_intermodal_connectors.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/inputs/parameters/ct_intermodal_connectors.csv): A table defining the major intermodal terminals within Oregon, which includes the Portland Airport (air freight) and the Port of Portland (marine freight) 
++ [`scenario_name\inputs\parameters\ct_sector_categories.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/inputs/parameters/ct_sector_categories.csv): A table that associates SWIM2 industries to the fewer industry categories used in truck tour generation. The borrowed data used to formulate and calibrate the individual CT models are mostly defined using the [North American Industry Classification System](https://www.census.gov/naics/) (NAICS) or aggregations thereof. The equivalencies in this file defines a concordance between the two systems. 
++ [`scenario_name\inputs\parameters\ct_truck_temporal_distributions.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/inputs/parameters/ct_truck_temporal_distributions.csv): A table of observed or asserted truck trips by tour type (local versus inter-regional) and truck type, by hour of the day.
++ [`scenario_name\inputs\parameters\cvs_payload_weight_distributions.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/inputs/parameters/cvs_payload_weight_distributions.csv): A table of truck payload weight distributions by vehicle type compiled from the Canadian CVS and used to translate FAF flows in tons to truckload equivalents.
++ [`scenario_name\inputs\parameters\cvs_stop_pattern_frequencies.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/inputs/parameters/cvs_stop_pattern_frequencies.csv): A table of observed stop pattern frequencies for long-distance truck journeys compiled from the Canadian CVS, used to consolidate small shipments onto fewer trucks for multi-stop pick-up and delivery between their external origin and Oregon destination, or vice-versa.
++ `scenario_name\inputs\parameters\prebuild_faf_multiyear.csv.xz`: A compressed dataset that contains previously processed FAF regional flow data for several years, described in greater detail in the next section
+
+## CT runtime properties
+
+Several token-value pairs are defined in the properties file that control each SWIM2 simulation. Some are global (e.g., current simulation) year, while others are defined for each SWIM2 component. For tokens that point to files it is assumed that the value is the full folder or filename rather than relative paths, which might lead to unreliable results. Listed alphabetically, the runtime property tokens used by the CT module include:
+
+| Property | Description |
+| --- | ---|
+| ct.alpha2beta | Filename for `alpha2beta.csv` |
+| ct.cluster.logfile | Filename of CT cluster log file when running in parallel mode (e.g., `ct_cluster.log`) |
+| ct.codePath | Path to where the CT model code resides |
+| ct.cvs.payload.wt.dist | Filename for `cvs_payload_weight_distributions.csv` |
+| ct.cvs.stop.pattern.freq | Filename for `cvs_stop_pattern_frequencies.csv` |
+| ct.destination.utilities | Filename for `ct_destination_utilities.csv` |
+| ct.distance.skims | Filename for `opautodist.zmx` |
+| ct.external.gateways | Filename for `ct_external_station_equivalencies.csv` |
+| ct.filePath | Path to output folder |
+| ct.generation.probabilities | Filename for `ct_local_generation_probabilities.csv` |
+| ct.intermodal.connectors | Filename for `ct_intermodal_connectors.csv` |
+| ct.logfile | Filename for CT log file (e.g., `ct_run.log`) |
+| ct.maximum.resampling.attempts | Integer value that controls the number of times tour generation sampling will repeat if it does not finish with same number of trips calculated in aggregate for the entire study area, defaults to 100 |
+| ct.maximum.resampling.threshold | Floating point number defining how close the simulation must match aggregate number of trips for the entire modeled area, defaults to 1.0 |
+| ct.oregon.outer.regions | Filename for `ct_external_regions.csv` |
+| ct.oregon.regions | A list of FAF regions within Oregon, currently defined as 411 (Portland region) and 419 (remainder of Oregon) |
+| ct.outdir | Path to scenario output folder |
+| ct.properties.folder | Path to input parameters |
+| ct.property | Path to the `ct.properties` file |
+| ct.rcode | Location of the R script that runs the CT model (i.e., `run_ct.R`) |
+| ct.sector.equivalencies | Filename for `ct_sector_categories.csv` |
+| ct.synthetic.population | Filename for [`SynPop_Taz_Summary.csv`](https://github.com/tlumip/tlumip/blob/master/root/scenario/inputs/parameters/SynPop_Taz_Summary.csv) |
+| ct.temporal.factors | Filename for `ct_truck_temporal_distributions.csv` |
+| ct.travel.time.skims | Filename for `opautotime.zmx` |
+| ct.trip.length.targets | Filename for `ct_trip_length_targets.csv` |
+| faf.external.scaling.factor | Asserted or estimating factor to account for FAF commodity flows grouped into single truck movement (defaults to 1.0, which assumes no such scaling) |
+| faf.flow.data | Filename for `prebuilt_faf_multiyear.csv[.xz] |
+| faf.truck.allocation.factors | Filename for `faf4_truck_allocation_factors.csv` |
+| faf.value.deflator | A value deflator to convert FAF values from its base year to the SWIM2 model reporting year (e.g., A value of 0.938 to convert from 2012 nominal dollars to 2009 nominal dollars. The FAF forecast values are in [constant dollars based on the year of the CFS used to build the model](https://ops.fhwa.dot.gov/publications/fhwahop16043/index.htm#forecastmethodology4) (2017 in the case of FAF 5.x forecasts). |
+| pecas.makeuse | Filename for `MakeUse.csv` |
+| pecas.zonal.employment | Filename for `Employment.csv` |
+
+
