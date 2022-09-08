@@ -1,5 +1,3 @@
-# Updated CT wiki (work in progress)
-
 The commercial travel (CT) module simulates freight flows within the SWIM2 modeled area, pivoting off of national freight databases and borrowed metropolitan and regional truck tour models. The CT module has been calibrated to matched observed Oregon freight patterns and flows, with an emphasis on intercity movements and interactions with external markets across North America. The CT module expands the information on _transportable_ commodity flows from the [PECAS model](https://www.hbaspecto.com/products/pecas/) embedded within the SWIM2 system. The development and implements of the CT module is described in the _SWIM v2.5 Model Development Guide_. This wiki describes how to use the CT module as currently implemented, to include interpretation of its outputs. The conceptual basis of the CT model if briefly described. The following sections cover recommended uses, input and output data, and a discussion of how trucker values of time (VOT) might be considered when using the SWIM2 models.
 
 ## Conceptual basis and history
