@@ -80,6 +80,24 @@ Changing the version of FAF data used in CT typically necessitates re-calibratin
 
 The process is described in the RMarkdown script but not repeated here. The user needs to run this script only once when electing to update to a later FAF version than used to develop and validate the current CT version (currently FAF 5.3). The value of the `faf.flow.data` token, described in the next section, is updated to point to the output from the RMarkdown script, which then remains fixed (i.e., static input) until a new FAF version is processed.
 
+# Translating FAF flows into truckload equivalents
+
+The FAF reports commodity flows measured in annual dollars and tons for roughly 140 FAF regions across the country. The data are segmented by commodity (2-digit SCTG codes) and primary mode of transportation. Trucking is a single mode in the FAF, although some multiple mode flows use trucks for part of the journey (e.g., truck-rail, truck-air). The number of trucks used to carry the commodities are not reported. Instead, they must be imputed using exogenous assumptions and data. Both are included in the [FAF Freight Traffic Assignment](https://fafdev.ornl.gov/fafweb/data/Final%20Report_FAF4_August_2016_BP.pdf) methodology developed by Oak Ridge National Laboratory (ORNL). This process is used by FHWA to develop [maps of freight flows](https://ops.fhwa.dot.gov/freight/freight_analysis/nat_freight_stats/index.htm) between FAF regions on a national network. 
+
+When applied in Oregon the ORNL methodology under-estimated total trucks entering and leaving the state in all directions. Moreover, a significant number of the resulting truck payload weights were inexplicably higher than measured at ODOT weigh stations, with some well beyond the legal gross vehicle weight (GVW) allowed on Oregon highways. Attempts to constrain the ORNL process to only allow payload weights within observed distributions were not successful. It was thought that re-engineering the ORNL process would require more resources than available.
+
+A brief review of alternatives led to adaptation of prior analyses from the 2012 Canadian Commodity Flow Survey (CCFS). Unlike the U.S. version, the CCFS focuses on trucking, obtains information on the previous and next stops in addition to origin and destination, measures the GVW, and collects other vehicle attributes. This enabled the production of two summaries used by the CT module to transform commodity flows into truckload equivalents:
+
++ The generic trucks are allocated to the five categories defined in the ORNL method and used elsewhere in FAF processing: single-unit (SU), truck with trailer (TT), combination semi-trailer (CS), double-trailer combination (DBL), and triple-trailer combination (TPT). These allocation factors are defined by distance band, so that shorter movements are made by smaller trucks. These factors are shown in the [CVS truck allocation factors](https://github.com/tlumip/swimctr/blob/822de76f3d46f519be8e358e164cbb140f9ff3c2/data-raw/cvs_truck_allocation_factors.csv).
+
+<img src="https://i.imgur.com/XRKLfYj.png" width = "700"/>
+
++ Observed distributions of payload weight by truck type are sampled to convert the total tonnage between origin and destination FAF regions into truckload equivalents. The resulting truck weights are scaled to exactly match the FAF tonnage reported for each FAF region-to-region flow. The observed distributions by truck type are shown below and stored in the [CVS payload weight distributions](https://github.com/tlumip/swimctr/blob/822de76f3d46f519be8e358e164cbb140f9ff3c2/data-raw/cvs_payload_weight_distributions.csv) file.
+
+<img src="https://i.imgur.com/jIBnWHI.png" width = "900"/>
+
+The process used to generate these files are contained in the [`data-raw/build_cvs_distributions.rmd`](https://github.com/tlumip/swimctr/blob/822de76f3d46f519be8e358e164cbb140f9ff3c2/data-raw/build_cvs_distributions.html) script.
+
 # CT runtime properties
 
 Several token-value pairs are defined in the properties file that control each SWIM2 simulation. Some are global (e.g., current simulation) year, while others are defined for each SWIM2 component. For tokens that point to files it is assumed that the value is the full folder or filename rather than relative paths, which might lead to unreliable results. Listed alphabetically, the runtime property tokens used by the CT module include:
